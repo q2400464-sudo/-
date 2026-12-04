@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schooly</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;font-family:sans-serif;color:#222;padding-bottom:65px}
+header{background:#5278ff;color:white;padding:20px;border-radius:0 0 20px 20px}
+main{max-width:600px;margin:auto;padding:10px}.page{display:none}.active{display:block}
+.card{background:white;padding:15px;margin:10px 0;border-radius:15px}
+button{border:0;border-radius:9px;padding:9px 12px;background:#5278ff;color:white}
+input,select{padding:10px;width:100%;margin:4px 0;border:1px solid #ddd;border-radius:9px}
+.item{padding:10px;border-bottom:1px solid #eee}.done{text-decoration:line-through;color:#999}
+.bar{height:8px;background:#ddd;border-radius:8px}.bar i{display:block;height:100%;background:#5278ff;border-radius:8px}
+nav{position:fixed;bottom:0;left:0;right:0;background:white;padding:8px;display:flex;justify-content:space-around}
+nav button{background:white;color:#5278ff;font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.day{padding:7px;min-height:55px;border:1px solid #eee;border-radius:7px;font-size:11px}
+.today{border:2px solid #5278ff}.red{color:#f44}.green{color:#2a9d67}
+</style>
+</head>
+
+<body>
+<header>
+<h1>🎓 Schooly</h1>
+<p>こんにちは、こうきさん！</p>
+<small id="date"></small>
+</header>
+
+<main>
+
+<section id="home" class="page active">
+<div class="card"><h2>📅 今日の時間割</h2><div id="today"></div></div>
+<div class="card"><h2>📝 課題</h2><div id="homeTask"></div></div>
+<div class="card"><h2>📊 成績</h2><div id="homeScore"></div></div>
+<div class="card"><h2>🔔 通知</h2><div id="notice"></div></div>
+</section>
+
+<section id="schedule" class="page">
+<div class="card"><h2>📅 時間割</h2><div id="scheduleList"></div></div>
+<div class="card"><h3>✏️ 編集</h3><select id="sd" onchange="editSchedule()"></select><div id="editor"></div><button onclick="saveSchedule()">保存</button></div>
+</section>
+
+<section id="tasks" class="page">
+<div class="card">
+<h2>📝 課題</h2>
+<input id="tn" placeholder="課題名"><input id="td" type="date">
+<button onclick="addTask()">＋追加</button>
+<div id="tasks"></div>
+</div>
+</section>
+
+<section id="calendar" class="page">
+<div class="card">
+<h2>🗓️ カレンダー <button onclick="month(-1)">‹</button> <button onclick="month(1)">›</button></h2>
+<b id="mt"></b><div class="grid" id="cal"></div>
+</div>
+<div class="card">
+<h3>予定追加</h3>
+<input id="en" placeholder="予定名"><input id="ed" type="date">
+<button onclick="addEvent()">追加</button><div id="events"></div>
+</div>
+</section>
+
+<section id="exam" class="page">
+<div class="card">
+<h2>📚 テスト</h2>
+<input id="xn" placeholder="テスト名"><input id="xs" placeholder="教科">
+<input id="xd" type="date"><input id="xt" type="number" placeholder="目標点">
+<button onclick="addExam()">追加</button>
+</div>
+<div class="card" id="exams"></div>
+</section>
+
+<section id="profile" class="page">
+<div class="card">
+<h2>👤 プロフィール</h2>
+<p>名前：こうき</p><p>高校3年・3-5</p>
+</div>
+<div class="card">
+<h2>📊 成績</h2>
+<div id="scores"></div>
+</div>
+</section>
+
+</main>
+
+<nav>
+<button onclick="show('home')">🏠<br>ホーム</button>
+<button onclick="show('schedule')">📅<br>時間割</button>
+<button onclick="show('tasks')">📝<br>課題</button>
+<button onclick="show('calendar')">🗓️<br>予定</button>
+<button onclick="show('exam')">📚<br>テスト</button>
+<button onclick="show('profile')">👤<br>プロフィール</button>
+</nav>
+
+<script>
+const W={月:["数学","英語","体育","理科","国語","数学"],火:["国語","数学","英語","社会","体育","理科"],水:["理科","体育","国語","数学","英語","社会"],木:["英語","社会","数学","体育","理科","国語"],金:["国語","理科","英語","数学","社会","体育"]},D=["日","月","火","水","木","金","土"];
+let T=JSON.parse(localStorage.T||'[{"n":"英語ワーク","d":"","c":0},{"n":"数学プリント","d":"","c":0}]'),
+E=JSON.parse(localStorage.E||"[]"),X=JSON.parse(localStorage.X||"[]"),M=new Date(),S=JSON.parse(localStorage.S||JSON.stringify(W));
+
+const $=id=>document.getElementById(id),today=()=>new Date().toISOString().slice(0,10),
+left=d=>d?Math.ceil((new Date(d)-new Date(today()))/86400000):null,
+save=()=>{localStorage.T=JSON.stringify(T);localStorage.E=JSON.stringify(E);localStorage.X=JSON.stringify(X);localStorage.S=JSON.stringify(S)};
+
+function show(id){document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));$(id).classList.add("active");render()}
+
+function render(){
+let now=new Date(),w=D[now.getDay()],a=S[w]||[];
+$("date").textContent=now.toLocaleDateString("ja-JP");
+$("today").innerHTML=a.map((x,i)=>`<div class=item>${i+1}時間目　<b>${x}</b></div>`).join("")||"休み";
+$("homeTask").innerHTML=T.filter(x=>!x.c).slice(0,3).map(t=>`<div class=item>📝 ${t.n}${t.d?` <small class="${left(t.d)<=2?'red':''}">あと${left(t.d)}日</small>`:""}</div>`).join("")||"🎉 完了！";
+$("tasks").innerHTML=T.map((t,i)=>`<div class=item><span onclick="check(${i})" class="${t.c?'done':''}">${t.c?'☑':'☐'} ${t.n}</span>${t.d?`<small class="${left(t.d)<=2?'red':''}">　${t.d} ${left(t.d)>=0?'あと'+left(t.d)+'日':'期限切れ'}</small>`:""} <button onclick="delT(${i})">削除</button></div>`).join("");
+$("scheduleList").innerHTML=Object.entries(S).map(([d,a])=>`<p><b>${d}：</b>${a.join("・")}</p>`).join("");
+$("sd").innerHTML=Object.keys(S).map(d=>`<option>${d}</option>`).join("");editSchedule();
+calendar();exam();score();
+$("notice").innerHTML=notices().map(x=>`<div class=item>${x}</div>`).join("")||"なし";
+}
+
+function addTask(){if(!$("tn").value.trim())return;T.push({n:$("tn").value,d:$("td").value,c:0});$("tn").value="";$("td").value="";save();render()}
+function check(i){T[i].c=!T[i].c;save();render()}
+function delT(i){T.splice(i,1);save();render()}
+
+function editSchedule(){let d=$("sd").value; if(!d)return;$("editor").innerHTML=S[d].map((x,i)=>`<input id="s${i}" value="${x}">`).join("")}
+function saveSchedule(){let d=$("sd").value;S[d]=S[d].map((_,i)=>$("s"+i).value);save();render()}
+
+function calendar(){
+let y=M.getFullYear(),m=M.getMonth(),last=new Date(y,m+1,0).getDate(),first=new Date(y,m,1).getDay();
+$("mt").textContent=`${y}年${m+1}月`;
+let h=["日","月","火","水","木","金","土"].map(x=>`<b>${x}</b>`).join("");
+for(let i=0;i<first;i++)h+="<div></div>";
+for(let d=1;d<=last;d++){let z=`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`,e=E.filter(x=>x.d==z);h+=`<div class="day ${z==today()?'today':''}"><b>${d}</b>${e.map(x=>`<br>📌${x.n}`).join("")}</div>`}
+$("cal").innerHTML=h;
+$("events").innerHTML=E.map((x,i)=>`<div class=item>📌 ${x.n}　${x.d} <button onclick="E.splice(${i},1);save();render()">削除</button></div>`).join("")
+}
+function month(n){M.setMonth(M.getMonth()+n);calendar()}
+function addEvent(){if(!$("en").value||!$("ed").value)return;E.push({n:$("en").value,d:$("ed").value});$("en").value="";save();render()}
+
+function addExam(){if(!$("xn").value||!$("xd").value)return;X.push({n:$("xn").value,s:$("xs").value,d:$("xd").value,t:+$("xt").value||0});$("xn").value="";save();render()}
+function exam(){
+$("exams").innerHTML="<h2>📚 テスト予定</h2>"+X.map((x,i)=>`<div class=item><b>${x.n}</b>（${x.s}）<br>${x.d}　${left(x.d)>=0?'あと'+left(x.d)+'日':'終了'}　目標${x.t}点 <button onclick="X.splice(${i},1);save();render()">削除</button></div>`).join("")||"予定なし"
+}
+
+function score(){
+let A={数学:[80,72],英語:[72,78],国語:[88,85],理科:[75,70],社会:[76,65]};
+$("scores").innerHTML=Object.entries(A).map(([s,v])=>`<div class=item>${s}　<b>${v[0]}点</b>　<span class="${v[0]>=v[1]?'green':'red'}">${v[0]-v[1]>=0?'↗':'↘'}${Math.abs(v[0]-v[1])}</span><div class=bar><i style="width:${v[0]}%"></i></div></div>`).join("");
+$("homeScore").innerHTML=Math.round(Object.values(A).reduce((a,x)=>a+x[0],0)/4)+"点（平均）";
+}
+function notices(){let a=T.filter(x=>!x.c&&x.d&&left(x.d)<=2).map(x=>`⚠️ ${x.n}の締切が近い！`);return a.concat(X.filter(x=>left(x.d)>=0).slice(0,2).map(x=>`📚 ${x.s}「${x.n}」まであと${left(x.d)}日`))}
+
+render();
+</script>
+</body>
+</html>
